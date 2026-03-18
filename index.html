@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Learning Strategies Poll</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --success: #059669;    /* Green: 10pts */
+            --teal: #0d9488;       /* Teal: 8pts */
+            --info: #3b82f6;       /* Blue: 6pts */
+            --warning: #eab308;    /* Yellow: 4pts */
+            --orange: #f97316;     /* Orange: 2pts */
+            --error: #dc2626;      /* Red: 0pts */
+            --neutral: #9ca3af;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            user-select: none;
+        }
+
+        header { text-align: center; margin-bottom: 30px; }
+        h1 { color: var(--primary); margin-bottom: 5px; }
+        h2 { color: #4b5563; font-weight: 500; margin-top: 0; }
+        
+        #main-score-display {
+            display: none; 
+            background-color: var(--primary);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 50px;
+            margin: 0 auto 20px auto;
+            font-size: 1.6rem;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 8px 15px rgba(37, 99, 235, 0.3);
+            max-width: 350px;
+            position: sticky;
+            top: 20px; 
+            z-index: 100;
+            border: 3px solid white;
+        }
+
+        .poll-container {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .hidden { display: none !important; }
+
+        .rank-list { list-style: none; padding: 0; counter-reset: rank-counter; }
+
+        .rank-item {
+            display: flex;
+            align-items: center;
+            background: white;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 8px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: grab;
+            transition: background 0.2s;
+        }
+
+        .rank-item::before {
+            counter-increment: rank-counter;
+            content: counter(rank-counter);
+            font-weight: bold;
+            color: var(--neutral);
+            margin-right: 15px;
+            width: 25px;
+        }
+
+        .rank-item.dragging { opacity: 0.5; background: #f9fafb; border: 2px dashed var(--primary); }
+
+        /* Scoring Classes */
+        .score-10 { border-left: 10px solid var(--success) !important; background-color: #f0fdf4; }
+        .score-8 { border-left: 10px solid var(--teal) !important; background-color: #f0fdfa; }
+        .score-6 { border-left: 10px solid var(--info) !important; background-color: #eff6ff; }
+        .score-4 { border-left: 10px solid var(--warning) !important; background-color: #fefce8; }
+        .score-2 { border-left: 10px solid var(--orange) !important; background-color: #fff7ed; }
+        .score-0 { border-left: 10px solid var(--error) !important; background-color: #fef2f2; }
+
+        .content-box { flex-grow: 1; }
+        .item-title { font-weight: 600; font-size: 1rem; }
+        
+        .stats-reveal { display: none; margin-top: 4px; font-size: 0.85rem; color: #4b5563; }
+        .impact-level { font-style: italic; color: #6b7280; }
+        
+        .correct-badge {
+            display: none; font-weight: bold; margin-left: 10px; padding: 4px 12px;
+            border-radius: 20px; font-size: 0.8rem; color: white; text-align: center; min-width: 100px;
+        }
+
+        .indicator-icon { font-size: 1.4rem; font-weight: bold; margin-right: 15px; width: 25px; text-align: center; display: none; }
+
+        .controls { margin-top: 30px; text-align: center; }
+        button {
+            background-color: var(--primary);
+            color: white; border: none; padding: 12px 40px; border-radius: 8px;
+            font-size: 1.1rem; cursor: pointer; font-weight: bold;
+        }
+
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); align-items: center; justify-content: center; z-index: 200;
+        }
+        .modal { background: white; padding: 30px; border-radius: 12px; text-align: center; max-width: 400px; width: 90%; }
+        .modal input { padding: 10px; font-size: 1.2rem; width: 80%; margin: 15px 0; text-transform: uppercase; text-align: center; border: 2px solid #ddd; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Student Learning Strategies</h1>
+        <h2>Rank from Highest Impact (#1) to Lowest Impact (#20)</h2>
+        <div id="main-score-display">Total Points: 0</div>
+    </header>
+
+    <div id="game-phase" class="poll-container">
+        <ul class="rank-list" id="main-list"></ul>
+        <div class="controls">
+            <button onclick="requestReveal()">Submit Rankings</button>
+        </div>
+    </div>
+
+    <div id="results-phase" class="poll-container hidden">
+        <ul class="rank-list" id="result-list"></ul>
+        <div class="controls">
+            <button onclick="location.reload()" style="background:#64748b">Restart Poll</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="passwordModal">
+        <div class="modal">
+            <h2>Facilitator Unlock</h2>
+            <p>Enter code to reveal actual rankings:</p>
+            <input type="text" id="passInput" placeholder="CODE">
+            <br>
+            <button onclick="checkPassword()">Reveal Results</button>
+        </div>
+    </div>
+
+<script>
+    const REVEAL_PASSWORD = "HATTIE"; 
+
+    const strategyData = [
+        { id: '1', title: "Strategy to integrate with prior knowledge", effect: 0.93, level: "Potential to considerably accelerate" },
+        { id: '2', title: "Outlining and Organizing", effect: 0.84, level: "Potential to considerably accelerate" },
+        { id: '3', title: "Evaluation & reflection", effect: 0.75, level: "Potential to considerably accelerate" },
+        { id: '4', title: "Rehearsal and memorization", effect: 0.71, level: "Potential to considerably accelerate" },
+        { id: '5', title: "Lesson design", effect: 0.70, level: "Potential to considerably accelerate" },
+        { id: '6', title: "Peer tutoring", effect: 0.66, level: "Potential to considerably accelerate" },
+        { id: '7', title: "Mnemonics", effect: 0.65, level: "Potential to considerably accelerate" },
+        { id: '8', title: "Spaced vs. mass practice", effect: 0.59, level: "Potential to considerably accelerate" },
+        { id: '9', title: "Imagery", effect: 0.55, level: "Potential to accelerate" },
+        { id: '10', title: "Self explanation", effect: 0.54, level: "Potential to accelerate" },
+        { id: '11', title: "Student-centered teaching", effect: 0.53, level: "Potential to accelerate" },
+        { id: '12', title: "Differentiation", effect: 0.51, level: "Potential to accelerate" },
+        { id: '13', title: "Re-reading", effect: 0.50, level: "Potential to accelerate" },
+        { id: '14', title: "Practice testing", effect: 0.49, level: "Potential to accelerate" },
+        { id: '15', title: "Time-on-task", effect: 0.46, level: "Potential to accelerate" },
+        { id: '16', title: "Underlining and highlighting", effect: 0.42, level: "Potential to accelerate" },
+        { id: '17', title: "One-on-One tutoring", effect: 0.34, level: "Likely to have positive impact" },
+        { id: '18', title: "Note-taking", effect: 0.33, level: "Potential to accelerate" },
+        { id: '19', title: "Teaching test taking and coaching", effect: 0.24, level: "Likely to have positive impact" },
+        { id: '20', title: "Student control over learning", effect: 0.02, level: "Likely to have a small positive impact" }
+    ];
+
+    let isLocked = false;
+
+    function init() {
+        const list = document.getElementById('main-list');
+        let shuffled;
+        let isDeranged = false;
+
+        // Guaranteed Derangement Shuffle
+        while (!isDeranged) {
+            shuffled = [...strategyData].sort(() => Math.random() - 0.5);
+            isDeranged = shuffled.every((item, idx) => item.id !== strategyData[idx].id);
+        }
+
+        shuffled.forEach(item => {
+            const li = document.createElement('li');
+            li.className = 'rank-item';
+            li.draggable = true;
+            li.dataset.id = item.id;
+            li.innerHTML = `
+                <div class="indicator-icon"></div>
+                <div class="content-box">
+                    <div class="item-title">${item.title}</div>
+                    <div class="stats-reveal">
+                        <strong>Rank #${strategyData.findIndex(x => x.id === item.id) + 1}</strong> | 
+                        Effect: ${item.effect} <span class="impact-level">— ${item.level}</span>
+                    </div>
+                </div>
+                <div class="correct-badge"></div>
+            `;
+            addDragEvents(li);
+            list.appendChild(li);
+        });
+        list.addEventListener('dragover', handleDragOver);
+    }
+
+    function requestReveal() { document.getElementById('passwordModal').style.display = 'flex'; }
+    
+    function checkPassword() {
+        if (document.getElementById('passInput').value.trim().toUpperCase() === REVEAL_PASSWORD) {
+            document.getElementById('passwordModal').style.display = 'none';
+            showResults();
+        } else { alert("Incorrect Code."); }
+    }
+
+    function addDragEvents(li) {
+        li.addEventListener('dragstart', function() { if(isLocked) return; this.classList.add('dragging'); });
+        li.addEventListener('dragend', function() { this.classList.remove('dragging'); });
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+        const draggable = document.querySelector('.dragging');
+        if (!draggable || isLocked) return;
+        const afterElement = getDragAfterElement(this, e.clientY);
+        if (afterElement == null) this.appendChild(draggable);
+        else this.insertBefore(draggable, afterElement);
+    }
+
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll('.rank-item:not(.dragging)')];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) return { offset: offset, element: child };
+            else return closest;
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    function showResults() {
+        isLocked = true;
+        let totalPoints = 0;
+        const listItems = Array.from(document.getElementById('main-list').children);
+        const resultList = document.getElementById('result-list');
+
+        listItems.forEach((item, index) => {
+            const userRank = index + 1;
+            const actualRank = strategyData.findIndex(x => x.id === item.dataset.id) + 1;
+            const distance = Math.abs(userRank - actualRank);
+            
+            // Scoring: 10 pts base, -2 for every spot off
+            const pointsAwarded = Math.max(0, 10 - (distance * 2));
+            totalPoints += pointsAwarded;
+
+            item.querySelector('.stats-reveal').style.display = 'block';
+            const badge = item.querySelector('.correct-badge');
+            const icon = item.querySelector('.indicator-icon');
+            badge.style.display = 'inline-block';
+            icon.style.display = 'block';
+            
+            let colorHex = "";
+
+            if (userRank === actualRank) {
+                icon.innerHTML = "&#10003;"; // Checkmark
+                icon.style.color = "var(--success)";
+                colorHex = "var(--success)";
+                badge.textContent = `PERFECT (+10)`;
+            } else {
+                icon.innerHTML = userRank > actualRank ? "&uarr;" : "&darr;";
+                icon.style.color = userRank > actualRank ? "var(--primary)" : "var(--orange)";
+                
+                // Map pts to colors
+                if (pointsAwarded === 8) { colorHex = "var(--teal)"; badge.textContent = `1 Off (+8)`; }
+                else if (pointsAwarded === 6) { colorHex = "var(--info)"; badge.textContent = `2 Off (+6)`; }
+                else if (pointsAwarded === 4) { colorHex = "var(--warning)"; badge.textContent = `3 Off (+4)`; }
+                else if (pointsAwarded === 2) { colorHex = "var(--orange)"; badge.textContent = `4 Off (+2)`; }
+                else { colorHex = "var(--error)"; badge.textContent = `Miss (+0)`; }
+            }
+
+            item.className = `rank-item score-${pointsAwarded}`;
+            badge.style.backgroundColor = colorHex;
+            item.draggable = false;
+            resultList.appendChild(item);
+        });
+
+        document.getElementById('main-score-display').innerText = `Total Points: ${totalPoints}`;
+        document.getElementById('main-score-display').style.display = 'block';
+        document.getElementById('game-phase').classList.add('hidden');
+        document.getElementById('results-phase').classList.remove('hidden');
+        window.scrollTo(0, 0);
+    }
+
+    init();
+</script>
+</body>
+</html>
